@@ -63,7 +63,9 @@ Minimal convention required. Create a folder per project under `claude-chain/` w
 ## Workflow Setup
 
 **Prerequisites:**
-- [Anthropic API key](https://console.anthropic.com) (required)
+- Claude credentials (required), one of:
+  - an [Anthropic API key](https://console.anthropic.com), passed as `anthropic_api_key`
+  - a Claude Code OAuth token from `claude setup-token`, passed as `claude_code_oauth_token`. It bills the Claude subscription seat of the person who made it.
 - [Slack webhook URL](https://api.slack.com/messaging/webhooks) (optional, for notifications)
 
 ### 1. Add the Workflows
@@ -139,7 +141,7 @@ jobs:
 
 ### 2. Configure GitHub
 
-1. **Add secret:** Settings → Secrets & Variables → Actions → Repository Secrets → `CLAUDE_CHAIN_ANTHROPIC_API_KEY`
+1. **Add secret:** Settings → Secrets & Variables → Actions → Repository Secrets → `CLAUDE_CHAIN_ANTHROPIC_API_KEY` (or `CLAUDE_CODE_OAUTH_TOKEN`, passed to the action as `claude_code_oauth_token`)
 2. **Add secret (optional):** Same path → `CLAUDE_CHAIN_SLACK_WEBHOOK_URL` (for notifications)
 3. **Enable PRs:** Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests"
 4. **Install app:** Run `/install-github-app` in Claude Code. (Optional: To use @claude on PRs)

@@ -9,8 +9,13 @@ branding:
 
 inputs:
   anthropic_api_key:
-    description: 'Anthropic API key for Claude Code'
-    required: true
+    description: 'Anthropic API key for Claude Code. Provide this or claude_code_oauth_token.'
+    required: false
+    default: ''
+  claude_code_oauth_token:
+    description: 'Claude Code OAuth token from `claude setup-token`, which bills a Claude subscription seat. Provide this or anthropic_api_key.'
+    required: false
+    default: ''
   github_token:
     description: 'GitHub token for PR creation and API access'
     required: true
@@ -120,6 +125,17 @@ runs:
       shell: bash
       run: echo "timestamp=$(date +%s)" >> $GITHUB_OUTPUT
 
+    - name: Check Claude credentials
+      shell: bash
+      env:
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
+        CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.claude_code_oauth_token }}
+      run: |
+        if [ -z "$ANTHROPIC_API_KEY" ] && [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+          echo "::error::Set either anthropic_api_key or claude_code_oauth_token"
+          exit 1
+        fi
+
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
@@ -213,6 +229,7 @@ runs:
       with:
         prompt: ${{ steps.prepare.outputs.claude_prompt }}
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
         github_token: ${{ inputs.github_token }}
         claude_args: '--allowedTools ${{ steps.prepare.outputs.allowed_tools }} --model ${{ inputs.claude_model }} --json-schema ${{ toJSON(steps.prepare.outputs.json_schema) }}'
         show_full_output: true
@@ -354,6 +371,7 @@ runs:
       with:
         prompt: ${{ steps.prepare_summary.outputs.summary_prompt }}
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
         github_token: ${{ inputs.github_token }}
         claude_args: '--allowedTools "Bash(git diff:*),Bash(cat:*),Read,Write" --model ${{ inputs.claude_model }} --json-schema ${{ toJSON(steps.prepare_summary.outputs.summary_json_schema) }}'
         show_full_output: true
