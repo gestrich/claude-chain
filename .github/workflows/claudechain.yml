@@ -53,6 +53,10 @@ permissions:
 jobs:
   run-claudechain:
     runs-on: ubuntu-latest
+    env:
+      # Claude Code sends small background calls to Haiku by default. The
+      # frontier grant covers only the latest Opus and Fable models.
+      ANTHROPIC_DEFAULT_HAIKU_MODEL: claude-opus-5-5
     steps:
       # The local action (uses: ./) must be on disk before it can run
       - uses: actions/checkout@v4

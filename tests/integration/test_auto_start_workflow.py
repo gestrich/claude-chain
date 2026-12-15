@@ -170,8 +170,10 @@ class TestClaudeChainWorkflowYAML:
         with open(workflow_path) as f:
             content = f.read()
 
-        assert "secrets.CLAUDE_CHAIN_ANTHROPIC_API_KEY" in content, \
-            "Workflow should use CLAUDE_CHAIN_ANTHROPIC_API_KEY secret"
+        assert (
+            "secrets.CLAUDE_CHAIN_ANTHROPIC_API_KEY" in content
+            or "secrets.CLAUDE_CODE_OAUTH_TOKEN" in content
+        ), "Workflow should use an Anthropic API key or a Claude Code OAuth token secret"
         assert "secrets.GITHUB_TOKEN" in content, \
             "Workflow should use GITHUB_TOKEN secret"
 

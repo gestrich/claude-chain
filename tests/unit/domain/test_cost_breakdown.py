@@ -885,6 +885,24 @@ class TestGetModel:
         assert model.pattern == "claude-opus-4"
         assert model.input_rate == 15.00
 
+    @pytest.mark.parametrize(
+        "model_name,input_rate",
+        [
+            ("claude-fable-5-2", 8.00),
+            ("claude-opus-5-5", 4.00),
+            ("claude-sonnet-5-5", 2.00),
+            ("claude-haiku-5-5", 0.10),
+        ],
+    )
+    def test_get_model_claude_5(self, model_name, input_rate):
+        """Should return the exact model for each Claude 5.x model"""
+        # Act
+        model = get_model(model_name)
+
+        # Assert
+        assert model.pattern == model_name
+        assert model.input_rate == input_rate
+
     def test_get_model_unknown_raises_error(self):
         """Should raise UnknownModelError for unknown models"""
         # Act & Assert

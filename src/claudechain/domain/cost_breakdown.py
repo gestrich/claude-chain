@@ -53,6 +53,37 @@ class ClaudeModel:
 # Claude model pricing registry
 # Source: https://docs.anthropic.com/en/docs/about-claude/pricing
 CLAUDE_MODELS: list[ClaudeModel] = [
+    # Claude 5.x models. Patterns name the exact model, because matching is by
+    # substring and the list is searched in order.
+    ClaudeModel(
+        pattern="claude-fable-5-2",
+        input_rate=8.00,
+        output_rate=40.00,
+        cache_write_rate=10.00,
+        cache_read_rate=0.20,
+    ),
+    ClaudeModel(
+        pattern="claude-opus-5-5",
+        input_rate=4.00,
+        output_rate=20.00,
+        cache_write_rate=5.00,
+        cache_read_rate=0.20,
+    ),
+    ClaudeModel(
+        pattern="claude-sonnet-5-5",
+        input_rate=2.00,
+        output_rate=10.00,
+        cache_write_rate=2.50,
+        cache_read_rate=0.10,
+    ),
+    # Haiku 5.5 rates are for prompts up to 100K tokens
+    ClaudeModel(
+        pattern="claude-haiku-5-5",
+        input_rate=0.10,
+        output_rate=0.50,
+        cache_write_rate=0.125,
+        cache_read_rate=0.01,
+    ),
     # Haiku 3 - unique cache multipliers (1.2x write, 0.12x read)
     ClaudeModel(
         pattern="claude-3-haiku",
