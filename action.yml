@@ -231,7 +231,7 @@ runs:
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
         github_token: ${{ inputs.github_token }}
-        claude_args: '--allowedTools ${{ steps.prepare.outputs.allowed_tools }} --model ${{ inputs.claude_model }} --json-schema ${{ toJSON(steps.prepare.outputs.json_schema) }}'
+        claude_args: '--allowedTools "${{ steps.prepare.outputs.allowed_tools }}" --model ${{ inputs.claude_model }} --json-schema ${{ toJSON(steps.prepare.outputs.json_schema) }}'
         show_full_output: true
 
     # Preserve main execution file before summary step overwrites it
