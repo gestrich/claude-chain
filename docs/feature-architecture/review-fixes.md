@@ -19,7 +19,9 @@ pre-action script → Claude Code → parse-claude-result → post-action script
         │
 finalize-review-fix ── commit leftovers, push without force
         │ pushed=true|false
-post-review-fix-comment ── PR comment, cost_breakdown
+post-review-fix-comment ── PR comment, cost_breakdown, slack_message
+        │
+Slack "Review Feedback Addressed" (when slack_webhook_url is set)
         │
 create-artifact (REVIEW_ID set) → upload
 ```
@@ -59,7 +61,7 @@ The PR branch name holds the task hash. `prepare-review-fix` loads `spec.md` fro
 |---|---|
 | `src/claudechain/domain/github_event.py` | Parses the review event; `get_review_fix_skip_reason` |
 | `src/claudechain/domain/review_context.py` | `ReviewComment`, `ReviewContext` |
-| `src/claudechain/domain/review_fix_report.py` | The PR comment |
+| `src/claudechain/domain/review_fix_report.py` | The PR comment and the Slack message |
 | `src/claudechain/services/core/review_service.py` | Review fetching, reviewer check, prompt building |
 | `src/claudechain/resources/prompts/review_fix_prompt.md` | Prompt template |
 | `src/claudechain/cli/commands/prepare_review_fix.py` | Builds the prompt or skips |

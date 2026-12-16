@@ -55,6 +55,8 @@ When a PR is created, Slack receives:
 - Assigned reviewer
 - Link to the PR
 
+When a [review fix](./review-fixes.md) finishes, Slack receives a "Review Feedback Addressed" message with the PR link, the project, the reviewer, the task, whether changes were pushed, and the cost.
+
 ---
 
 ## PR Summaries
@@ -266,7 +268,7 @@ See [API Reference](../feature-architecture/api-reference.md) for full CLI optio
 
 | Feature | Purpose | Cost | Default |
 |---------|---------|------|---------|
-| Slack notifications | Alert team when PRs are created | Free | Disabled |
+| Slack notifications | Alert team when PRs are created or review feedback is addressed | Free | Disabled |
 | PR summaries | Explain changes on each PR | ~$0.002-0.005 | Enabled |
 | Statistics reports | Team progress and activity | Free | Manual setup |
 

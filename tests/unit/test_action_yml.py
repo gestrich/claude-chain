@@ -57,3 +57,11 @@ def test_claude_step_takes_prompt_from_either_mode():
     prompt = steps["claude_code"]["with"]["prompt"]
     assert "steps.prepare.outputs.claude_prompt" in prompt
     assert "steps.prepare_review.outputs.claude_prompt" in prompt
+
+
+def test_review_fix_slack_step_needs_a_message_and_a_webhook():
+    steps = _steps()
+
+    condition = steps["Post review fix to Slack"]["if"]
+    assert "steps.post_review_comment.outputs.slack_message != ''" in condition
+    assert "inputs.slack_webhook_url != ''" in condition

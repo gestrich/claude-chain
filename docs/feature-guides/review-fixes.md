@@ -71,6 +71,7 @@ The current task stays checked. Claude rewords it only if you ask. If it is rewo
 
 - New commits on the PR. ClaudeChain pushes without force, so commits you added are kept. If you push while the fix is running, its push is rejected and the run fails; submit the review again to retry.
 - A comment that lists each review comment, whether Claude addressed it, and the run's cost.
+- A "Review Feedback Addressed" Slack message, when the action has `slack_webhook_url`, with the PR, reviewer, whether changes were pushed, and the cost. A failed fix run posts the usual "Task Failed" message.
 - The run's cost is added to the PR's total in the statistics report.
 
 ## Limits
