@@ -32,6 +32,7 @@ spec.md tasks          PRs                        Result
 - ⚡ **One PR at a time** - Small, focused changes that are easy to review
 - 💬 **Slack notifications** - Get alerted when PRs are created and ready for review
 - 📊 **Scheduled statistics** - Add a cron trigger to post progress across all projects
+- 🔧 **Review fixes** - Request changes on a ClaudeChain PR and Claude pushes the fixes to it ([guide](docs/feature-guides/review-fixes.md))
 
 <p align="center">
   <img src="docs/images/slack-pr-notification.png" alt="Slack PR Notification" height="200">

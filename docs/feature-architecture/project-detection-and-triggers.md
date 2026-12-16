@@ -14,6 +14,7 @@ ClaudeChain supports two trigger modes:
 |------|---------|-------------------|-------------|
 | PR Merge | `pull_request: types: [closed]` with `paths: ['claude-chain/**']` | Auto-detect from changed spec.md files | Validated against config |
 | Manual | `workflow_dispatch` | Explicit `project_name` input | Explicit `base_branch` input |
+| Review fix | `pull_request_review: types: [submitted]` | From the PR's `claude-chain-<project>-<hash>` branch | Not used; commits go to the PR's branch. See [Review Fixes](./review-fixes.md) |
 
 ### PR Merge Trigger Flow
 

@@ -14,11 +14,14 @@ from claudechain.cli.commands.create_artifact import cmd_create_artifact
 from claudechain.cli.commands.discover import main as cmd_discover
 from claudechain.cli.commands.discover_ready import main as cmd_discover_ready
 from claudechain.cli.commands.finalize import cmd_finalize
+from claudechain.cli.commands.finalize_review_fix import cmd_finalize_review_fix
 from claudechain.cli.commands.format_slack_notification import cmd_format_slack_notification
 from claudechain.cli.commands.parse_claude_result import cmd_parse_claude_result
 from claudechain.cli.commands.parse_event import main as cmd_parse_event
 from claudechain.cli.commands.post_pr_comment import cmd_post_pr_comment
+from claudechain.cli.commands.post_review_fix_comment import cmd_post_review_fix_comment
 from claudechain.cli.commands.prepare import cmd_prepare
+from claudechain.cli.commands.prepare_review_fix import cmd_prepare_review_fix
 from claudechain.cli.commands.prepare_summary import cmd_prepare_summary
 from claudechain.cli.commands.run_action_script import cmd_run_action_script
 from claudechain.cli.commands.setup import cmd_setup
@@ -90,6 +93,39 @@ def main():
             branch_name=os.environ.get("BRANCH_NAME", ""),
             assignee=os.environ.get("ASSIGNEE", ""),
             run_id=os.environ.get("GITHUB_RUN_ID", ""),
+            review_id=os.environ.get("REVIEW_ID", ""),
+        )
+    elif args.command == "prepare-review-fix":
+        env_allowed_tools = os.environ.get("CLAUDE_ALLOWED_TOOLS", "")
+        return cmd_prepare_review_fix(
+            gh=gh,
+            repo=os.environ.get("GITHUB_REPOSITORY", ""),
+            project_name=os.environ.get("PROJECT_NAME", ""),
+            pr_number=os.environ.get("PR_NUMBER", ""),
+            review_id=os.environ.get("REVIEW_ID", ""),
+            review_author=os.environ.get("REVIEW_AUTHOR", ""),
+            task_hash=os.environ.get("TASK_HASH", ""),
+            branch_name=os.environ.get("BRANCH_NAME", ""),
+            default_allowed_tools=env_allowed_tools if env_allowed_tools else DEFAULT_ALLOWED_TOOLS,
+            action_path=os.environ.get("ACTION_PATH", ""),
+        )
+    elif args.command == "finalize-review-fix":
+        return cmd_finalize_review_fix(
+            gh=gh,
+            repo=os.environ.get("GITHUB_REPOSITORY", ""),
+            branch_name=os.environ.get("BRANCH_NAME", ""),
+            gh_token=os.environ.get("GH_TOKEN", ""),
+        )
+    elif args.command == "post-review-fix-comment":
+        return cmd_post_review_fix_comment(
+            gh=gh,
+            repo=os.environ.get("GITHUB_REPOSITORY", ""),
+            run_id=os.environ.get("GITHUB_RUN_ID", ""),
+            pr_number=os.environ.get("PR_NUMBER", ""),
+            reviewer=os.environ.get("REVIEW_AUTHOR", ""),
+            pushed=os.environ.get("PUSHED", "") == "true",
+            summary=os.environ.get("CLAUDE_SUMMARY", ""),
+            main_execution_file=os.environ.get("MAIN_EXECUTION_FILE", ""),
         )
     elif args.command == "format-slack-notification":
         return cmd_format_slack_notification(

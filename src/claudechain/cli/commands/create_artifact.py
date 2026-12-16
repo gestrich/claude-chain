@@ -27,6 +27,7 @@ def cmd_create_artifact(
     branch_name: str,
     assignee: str,
     run_id: str,
+    review_id: str = "",
 ) -> int:
     """
     Create TaskMetadata artifact with cost data for statistics.
@@ -44,6 +45,8 @@ def cmd_create_artifact(
         branch_name: Branch name
         assignee: Assignee username
         run_id: Workflow run ID
+        review_id: Set for a review-fix run. The artifact gets its own name, and
+            statistics adds its cost to the same PR's total.
 
     Outputs:
         artifact_path: Path to the created artifact file (if created)
@@ -85,7 +88,7 @@ def cmd_create_artifact(
             main_output_tokens = sum(m.output_tokens for m in cost_breakdown.main_models)
 
             ai_tasks.append(AITask(
-                type="PRCreation",
+                type="ReviewFix" if review_id else "PRCreation",
                 model=main_model,
                 cost_usd=cost_breakdown.main_cost,
                 created_at=now,
@@ -129,6 +132,8 @@ def cmd_create_artifact(
 
         # Write to temp file
         artifact_name = f"task-metadata-{project}-{task_hash}"
+        if review_id:
+            artifact_name += f"-review-{review_id}"
         artifact_filename = f"{artifact_name}.json"
         artifact_path = os.path.join(tempfile.gettempdir(), artifact_filename)
 

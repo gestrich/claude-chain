@@ -132,6 +132,7 @@ jobs:
 |---------|---------|
 | `workflow_dispatch` | Manual trigger with project name and base branch |
 | `pull_request: types: [closed]` | Auto-trigger when PRs changing spec.md are merged |
+| `pull_request_review: types: [submitted]` | Optional. A "Request changes" review on a ClaudeChain PR starts a fix run; see [Review Fixes](./review-fixes.md) |
 
 **Note:** ClaudeChain automatically detects projects from changed spec.md files. When you merge a PR that adds or modifies a spec.md file, ClaudeChain triggers automatically. No labels are required for initial triggering—just merge your spec PR and the first task starts.
 
@@ -266,6 +267,8 @@ After triggering:
 
 | Output | Description |
 |--------|-------------|
+| `mode` | `task` (staged the next task) or `review_fix` (addressed a review) |
+| `review_fix_pushed` | Whether a review fix pushed changes |
 | `skipped` | Whether execution was skipped |
 | `skip_reason` | Reason for skipping |
 | `project_name` | Detected/resolved project name |

@@ -220,6 +220,8 @@ maxOpenPRs: 3
 
 **Reviewers** receive a review request notification and are expected to provide feedback, but are not assigned ownership. Use reviewers when you want someone to review but not own the PR.
 
+Assignees and reviewers are also the only people whose "Request changes" reviews start a [review fix](./review-fixes.md).
+
 You can use both together:
 
 ```yaml

@@ -419,6 +419,20 @@ class CostBreakdown:
             summary_models=summary_usage.models,
         )
 
+    @classmethod
+    def from_main_execution_file(cls, main_execution_file: str) -> 'CostBreakdown':
+        """Parse cost from a run with no summary step, such as a review-fix run."""
+        usage = ExecutionUsage.from_execution_file(main_execution_file)
+        return cls(
+            main_cost=usage.calculated_cost,
+            summary_cost=0.0,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            cache_read_tokens=usage.cache_read_tokens,
+            cache_write_tokens=usage.cache_write_tokens,
+            main_models=usage.models,
+        )
+
     @property
     def total_tokens(self) -> int:
         """Calculate total token count (all token types)."""

@@ -7,6 +7,7 @@ import pytest
 
 from claudechain.cli.commands.parse_event import cmd_parse_event
 from claudechain.domain.project import Project
+from tests.builders.review_event_builder import review_event
 
 
 class TestCmdParseEvent:
@@ -814,3 +815,56 @@ class TestCmdParseEventEdgeCases:
         mock_github_helper.set_error.assert_called_once()
         error_msg = mock_github_helper.set_error.call_args[0][0]
         assert "Unsupported event type" in error_msg
+
+
+class TestCmdParseEventReview:
+    """parse-event for pull_request_review events"""
+
+    @pytest.fixture
+    def gh(self):
+        return Mock()
+
+    def _outputs(self, gh):
+        return {c.args[0]: c.args[1] for c in gh.write_output.call_args_list}
+
+    def test_changes_requested_on_claudechain_pr_starts_review_fix(self, gh):
+        result = cmd_parse_event(gh, "pull_request_review", review_event(), repo="owner/repo")
+
+        outputs = self._outputs(gh)
+        assert result == 0
+        assert outputs["mode"] == "review_fix"
+        assert outputs["skip"] == "false"
+        assert outputs["project_name"] == "my-project"
+        assert outputs["checkout_ref"] == "claude-chain-my-project-a1b2c3d4"
+        assert outputs["review_pr_number"] == "42"
+        assert outputs["review_id"] == "1001"
+        assert outputs["review_author"] == "alice"
+        assert outputs["review_task_hash"] == "a1b2c3d4"
+
+    def test_approval_is_skipped(self, gh):
+        cmd_parse_event(gh, "pull_request_review", review_event(state="approved"), repo="owner/repo")
+
+        outputs = self._outputs(gh)
+        assert outputs["skip"] == "true"
+        assert outputs["skip_reason"] == "Review did not request changes"
+
+    def test_non_claudechain_branch_is_skipped(self, gh):
+        cmd_parse_event(gh, "pull_request_review", review_event(head_ref="feature/login"), repo="owner/repo")
+
+        outputs = self._outputs(gh)
+        assert outputs["skip"] == "true"
+        assert outputs["skip_reason"] == "Pull request branch is not a ClaudeChain branch"
+
+    def test_uses_configured_label(self, gh):
+        cmd_parse_event(
+            gh, "pull_request_review", review_event(labels=("chain",)), repo="owner/repo", pr_label="chain"
+        )
+
+        assert self._outputs(gh)["skip"] == "false"
+
+    def test_task_events_report_task_mode(self, gh):
+        event = json.dumps({"ref": "refs/heads/main", "inputs": {}})
+
+        cmd_parse_event(gh, "workflow_dispatch", event, project_name="p", default_base_branch="main")
+
+        assert self._outputs(gh)["mode"] == "task"

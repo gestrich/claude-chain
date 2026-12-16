@@ -58,6 +58,15 @@ class GitHubEventContext:
     # For workflow_dispatch
     inputs: Dict[str, str] = field(default_factory=dict)
 
+    # For pull_request_review events
+    pr_state: Optional[str] = None  # "open" or "closed"
+    head_repo: Optional[str] = None  # owner/name of the PR's head repository
+    base_repo: Optional[str] = None  # owner/name of the PR's base repository
+    review_id: Optional[int] = None
+    review_state: Optional[str] = None  # e.g. "changes_requested", "approved", "commented"
+    review_author: Optional[str] = None
+    review_author_type: Optional[str] = None  # "User" or "Bot"
+
     @classmethod
     def from_json(cls, event_name: str, event_json: str) -> 'GitHubEventContext':
         """Parse GitHub event JSON into structured context.
@@ -92,6 +101,8 @@ class GitHubEventContext:
             context._parse_push_event(event)
         elif event_name == "workflow_dispatch":
             context._parse_workflow_dispatch_event(event)
+        elif event_name == "pull_request_review":
+            context._parse_pull_request_review_event(event)
 
         return context
 
@@ -114,6 +125,38 @@ class GitHubEventContext:
                 self.pr_labels.append(label.get("name", ""))
             else:
                 self.pr_labels.append(str(label))
+
+    def _parse_pull_request_review_event(self, event: dict) -> None:
+        self._parse_pull_request_event(event)
+        pr = event.get("pull_request", {})
+        self.pr_state = pr.get("state")
+        self.head_repo = (pr.get("head", {}).get("repo") or {}).get("full_name")
+        self.base_repo = (pr.get("base", {}).get("repo") or {}).get("full_name")
+
+        review = event.get("review", {})
+        self.review_id = review.get("id")
+        # The payload uses lowercase states ("changes_requested"); the REST API uses uppercase
+        self.review_state = (review.get("state") or "").lower() or None
+        user = review.get("user") or {}
+        self.review_author = user.get("login")
+        self.review_author_type = user.get("type")
+
+    def get_review_fix_skip_reason(self, required_label: str) -> Optional[str]:
+        """Return why a submitted review should not start a fix run, or None to run.
+
+        The reasons are fixed strings because action.yml echoes skip_reason in a shell step.
+        """
+        if self.review_state != "changes_requested":
+            return "Review did not request changes"
+        if self.review_author_type == "Bot":
+            return "Review was submitted by a bot"
+        if self.pr_state != "open":
+            return "Pull request is not open"
+        if self.head_repo and self.base_repo and self.head_repo != self.base_repo:
+            return "Pull request comes from a fork"
+        if required_label and required_label not in self.pr_labels:
+            return "Pull request does not have the ClaudeChain label"
+        return None
 
     def _parse_push_event(self, event: dict) -> None:
         """Extract fields from push event payload.
@@ -231,6 +274,12 @@ class GitHubEventContext:
             if self.ref_name:
                 return self.ref_name
             raise ValueError("Workflow dispatch event missing ref")
+
+        if self.event_name == "pull_request_review":
+            # The fix is committed to the PR's own branch
+            if self.head_ref:
+                return self.head_ref
+            raise ValueError("Pull request review event missing head_ref")
 
         raise ValueError(f"Unknown event type: {self.event_name}")
 

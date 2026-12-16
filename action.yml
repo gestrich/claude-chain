@@ -63,6 +63,12 @@ inputs:
 
 outputs:
   # Execution status outputs (for simplified workflow)
+  mode:
+    description: 'What the run did: "task" stages the next task as a new PR; "review_fix" addresses a review on an open ClaudeChain PR.'
+    value: ${{ steps.parse.outputs.mode }}
+  review_fix_pushed:
+    description: 'Whether a review_fix run pushed changes to the PR (true/false, empty for task runs)'
+    value: ${{ steps.finalize_review.outputs.pushed }}
   skipped:
     description: 'Whether execution was skipped (true/false). Check skip_reason for details.'
     value: ${{ steps.parse.outputs.skip }}
@@ -178,7 +184,7 @@ runs:
 
     - name: Prepare for Claude Code execution
       id: prepare
-      if: steps.parse.outputs.skip != 'true'
+      if: steps.parse.outputs.skip != 'true' && steps.parse.outputs.mode != 'review_fix'
       shell: bash
       working-directory: ${{ inputs.working_directory }}
       env:
@@ -198,13 +204,34 @@ runs:
         export PYTHONPATH="$ACTION_PATH/src:$PYTHONPATH"
         python3 -m claudechain prepare
 
-    - name: Run pre-action script
-      id: pre_action
-      if: steps.prepare.outputs.has_capacity == 'true' && steps.prepare.outputs.has_task == 'true'
+    # Review fix: address a submitted review on an open ClaudeChain PR
+    - name: Prepare review fix
+      id: prepare_review
+      if: steps.parse.outputs.skip != 'true' && steps.parse.outputs.mode == 'review_fix'
       shell: bash
       working-directory: ${{ inputs.working_directory }}
       env:
-        PROJECT_PATH: ${{ steps.prepare.outputs.project_path }}
+        GH_TOKEN: ${{ inputs.github_token }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        PROJECT_NAME: ${{ steps.parse.outputs.project_name }}
+        PR_NUMBER: ${{ steps.parse.outputs.review_pr_number }}
+        REVIEW_ID: ${{ steps.parse.outputs.review_id }}
+        REVIEW_AUTHOR: ${{ steps.parse.outputs.review_author }}
+        TASK_HASH: ${{ steps.parse.outputs.review_task_hash }}
+        BRANCH_NAME: ${{ steps.parse.outputs.checkout_ref }}
+        CLAUDE_ALLOWED_TOOLS: ${{ inputs.claude_allowed_tools }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        export PYTHONPATH="$ACTION_PATH/src:$PYTHONPATH"
+        python3 -m claudechain prepare-review-fix
+
+    - name: Run pre-action script
+      id: pre_action
+      if: (steps.prepare.outputs.has_capacity == 'true' && steps.prepare.outputs.has_task == 'true') || steps.prepare_review.outputs.ready == 'true'
+      shell: bash
+      working-directory: ${{ inputs.working_directory }}
+      env:
+        PROJECT_PATH: ${{ steps.prepare.outputs.project_path || steps.prepare_review.outputs.project_path }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
         export PYTHONPATH="$ACTION_PATH/src:$PYTHONPATH"
@@ -217,21 +244,21 @@ runs:
     # This causes "another process is currently installing Claude" errors.
     # Remove this step when the upstream issue is resolved.
     - name: Clean Claude Code lock files
-      if: steps.prepare.outputs.has_capacity == 'true' && steps.prepare.outputs.has_task == 'true' && steps.pre_action.outcome != 'failure'
+      if: ((steps.prepare.outputs.has_capacity == 'true' && steps.prepare.outputs.has_task == 'true') || steps.prepare_review.outputs.ready == 'true') && steps.pre_action.outcome != 'failure'
       shell: bash
       run: rm -rf ~/.local/state/claude/locks
       continue-on-error: true
 
     - name: Run Claude Code
       id: claude_code
-      if: steps.prepare.outputs.has_capacity == 'true' && steps.prepare.outputs.has_task == 'true' && steps.pre_action.outcome != 'failure'
+      if: ((steps.prepare.outputs.has_capacity == 'true' && steps.prepare.outputs.has_task == 'true') || steps.prepare_review.outputs.ready == 'true') && steps.pre_action.outcome != 'failure'
       uses: anthropics/claude-code-action@v1
       with:
-        prompt: ${{ steps.prepare.outputs.claude_prompt }}
+        prompt: ${{ steps.prepare.outputs.claude_prompt || steps.prepare_review.outputs.claude_prompt }}
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
         github_token: ${{ inputs.github_token }}
-        claude_args: '--allowedTools "${{ steps.prepare.outputs.allowed_tools }}" --model ${{ inputs.claude_model }} --json-schema ${{ toJSON(steps.prepare.outputs.json_schema) }}'
+        claude_args: '--allowedTools "${{ steps.prepare.outputs.allowed_tools || steps.prepare_review.outputs.allowed_tools }}" --model ${{ inputs.claude_model }} --json-schema ${{ toJSON(steps.prepare.outputs.json_schema || steps.prepare_review.outputs.json_schema) }}'
         show_full_output: true
 
     # Preserve main execution file before summary step overwrites it
@@ -264,7 +291,7 @@ runs:
       shell: bash
       working-directory: ${{ inputs.working_directory }}
       env:
-        PROJECT_PATH: ${{ steps.prepare.outputs.project_path }}
+        PROJECT_PATH: ${{ steps.prepare.outputs.project_path || steps.prepare_review.outputs.project_path }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
         export PYTHONPATH="$ACTION_PATH/src:$PYTHONPATH"
@@ -272,7 +299,7 @@ runs:
 
     - name: Finalize and create PR
       id: finalize
-      if: always() && steps.parse.outputs.skip != 'true' && steps.parse_claude_result.outputs.success != 'false' && steps.post_action.outcome != 'failure'
+      if: always() && steps.parse.outputs.skip != 'true' && steps.parse.outputs.mode != 'review_fix' && steps.parse_claude_result.outputs.success != 'false' && steps.post_action.outcome != 'failure'
       shell: bash
       working-directory: ${{ inputs.working_directory }}
       env:
@@ -298,6 +325,40 @@ runs:
         export PYTHONPATH="$ACTION_PATH/src:$PYTHONPATH"
         python3 -m claudechain finalize
 
+    - name: Push review fix
+      id: finalize_review
+      if: steps.claude_code.outcome == 'success' && steps.prepare_review.outputs.ready == 'true' && steps.parse_claude_result.outputs.success != 'false' && steps.post_action.outcome != 'failure'
+      shell: bash
+      working-directory: ${{ inputs.working_directory }}
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        BRANCH_NAME: ${{ steps.prepare_review.outputs.branch_name }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        export PYTHONPATH="$ACTION_PATH/src:$PYTHONPATH"
+        python3 -m claudechain finalize-review-fix
+
+    - name: Post review fix comment
+      id: post_review_comment
+      if: steps.finalize_review.outcome == 'success'
+      shell: bash
+      working-directory: ${{ inputs.working_directory }}
+      env:
+        GH_TOKEN: ${{ inputs.github_token }}
+        GITHUB_REPOSITORY: ${{ github.repository }}
+        GITHUB_RUN_ID: ${{ github.run_id }}
+        PR_NUMBER: ${{ steps.parse.outputs.review_pr_number }}
+        REVIEW_AUTHOR: ${{ steps.parse.outputs.review_author }}
+        PUSHED: ${{ steps.finalize_review.outputs.pushed }}
+        CLAUDE_SUMMARY: ${{ steps.parse_claude_result.outputs.summary }}
+        MAIN_EXECUTION_FILE: ${{ steps.preserve_main_execution.outputs.main_execution_file }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        export PYTHONPATH="$ACTION_PATH/src:$PYTHONPATH"
+        python3 -m claudechain post-review-fix-comment
+      continue-on-error: true
+
     - name: Post error to Slack
       if: failure() && inputs.slack_webhook_url != ''
       uses: slackapi/slack-github-action@v2
@@ -320,7 +381,7 @@ runs:
                 "type": "section",
                 "text": {
                   "type": "mrkdwn",
-                  "text": ${{ toJSON(format('*Project:* {0}\n*Task:* {1}', steps.prepare.outputs.project_name || 'Unknown', steps.prepare.outputs.task_description || 'Unknown')) }}
+                  "text": ${{ toJSON(format('*Project:* {0}\n*Task:* {1}', steps.prepare.outputs.project_name || steps.prepare_review.outputs.project_name || 'Unknown', steps.prepare.outputs.task_description || steps.prepare_review.outputs.task_description || 'Unknown')) }}
                 }
               },
               {
@@ -473,20 +534,22 @@ runs:
             ]
           }
 
+    # A review fix records its cost under the same PR, so statistics shows one total per PR
     - name: Create task metadata artifact
       id: create_artifact
-      if: steps.finalize.outputs.pr_number != ''
+      if: steps.finalize.outputs.pr_number != '' || steps.post_review_comment.outputs.cost_breakdown != ''
       shell: bash
       working-directory: ${{ inputs.working_directory }}
       env:
-        COST_BREAKDOWN: ${{ steps.post_pr_comment.outputs.cost_breakdown }}
-        PR_NUMBER: ${{ steps.finalize.outputs.pr_number }}
-        TASK_DESCRIPTION: ${{ steps.prepare.outputs.task_description }}
-        TASK_INDEX: ${{ steps.prepare.outputs.task_index }}
-        TASK_HASH: ${{ steps.prepare.outputs.task_hash }}
-        PROJECT: ${{ steps.prepare.outputs.project_name }}
-        BRANCH_NAME: ${{ steps.prepare.outputs.branch_name }}
-        ASSIGNEE: ${{ steps.prepare.outputs.assignee }}
+        COST_BREAKDOWN: ${{ steps.post_pr_comment.outputs.cost_breakdown || steps.post_review_comment.outputs.cost_breakdown }}
+        PR_NUMBER: ${{ steps.finalize.outputs.pr_number || steps.parse.outputs.review_pr_number }}
+        TASK_DESCRIPTION: ${{ steps.prepare.outputs.task_description || steps.prepare_review.outputs.task_description }}
+        TASK_INDEX: ${{ steps.prepare.outputs.task_index || steps.prepare_review.outputs.task_index }}
+        TASK_HASH: ${{ steps.prepare.outputs.task_hash || steps.prepare_review.outputs.task_hash }}
+        PROJECT: ${{ steps.prepare.outputs.project_name || steps.prepare_review.outputs.project_name }}
+        BRANCH_NAME: ${{ steps.prepare.outputs.branch_name || steps.prepare_review.outputs.branch_name }}
+        ASSIGNEE: ${{ steps.prepare.outputs.assignee || steps.prepare_review.outputs.assignee }}
+        REVIEW_ID: ${{ steps.parse.outputs.review_id }}
         GITHUB_RUN_ID: ${{ github.run_id }}
         ACTION_PATH: ${{ github.action_path }}
       run: |

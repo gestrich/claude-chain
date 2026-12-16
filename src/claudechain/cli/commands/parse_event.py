@@ -26,6 +26,7 @@ def cmd_parse_event(
     project_name: Optional[str] = None,
     default_base_branch: Optional[str] = None,
     repo: Optional[str] = None,
+    pr_label: str = "claudechain",
 ) -> int:
     """Parse GitHub event and output action parameters.
 
@@ -44,11 +45,13 @@ def cmd_parse_event(
         project_name: Optional project name override (for workflow_dispatch)
         default_base_branch: Default base branch if not determined from event
         repo: GitHub repository (owner/name) for API calls
+        pr_label: Label that marks ClaudeChain PRs (checked for review events)
 
     Returns:
         0 on success, 1 on error
 
     Outputs (via GITHUB_OUTPUT):
+        mode: "task" (stage the next task) or "review_fix" (address a review on an open PR)
         skip: "true" or "false"
         skip_reason: Reason for skipping (if skip is true)
         checkout_ref: Git ref to checkout
@@ -76,6 +79,11 @@ def cmd_parse_event(
             print(f"  Base ref: {context.base_ref}")
         if context.ref_name:
             print(f"  Ref name: {context.ref_name}")
+
+        if context.event_name == "pull_request_review":
+            return _handle_review_event(gh, context, pr_label)
+
+        gh.write_output("mode", "task")
 
         # Resolve project name based on event type (mutually exclusive branches)
         resolved_project: Optional[str] = None
@@ -216,6 +224,7 @@ def main() -> int:
     # Custom env vars
     project_name = os.environ.get("PROJECT_NAME", "") or None
     default_base_branch = os.environ.get("DEFAULT_BASE_BRANCH", "") or None
+    pr_label = os.environ.get("PR_LABEL", "") or "claudechain"
 
     return cmd_parse_event(
         gh=gh,
@@ -224,6 +233,7 @@ def main() -> int:
         project_name=project_name,
         default_base_branch=default_base_branch,
         repo=repo,
+        pr_label=pr_label,
     )
 
 
@@ -233,6 +243,38 @@ if __name__ == "__main__":
 
 
 # --- Private helper functions ---
+
+
+def _handle_review_event(
+    gh: GitHubActionsHelper,
+    context: GitHubEventContext,
+    pr_label: str,
+) -> int:
+    """Decide whether a submitted review starts a fix run on its ClaudeChain PR."""
+    gh.write_output("mode", "review_fix")
+    print(f"  Review: {context.review_id} by {context.review_author} ({context.review_state})")
+
+    reason = context.get_review_fix_skip_reason(pr_label)
+    branch_info = BranchInfo.from_branch_name(context.head_ref or "")
+    if not reason and not branch_info:
+        reason = "Pull request branch is not a ClaudeChain branch"
+
+    if reason:
+        print(f"\n⏭️  Skipping: {reason}")
+        gh.write_output("skip", "true")
+        gh.write_output("skip_reason", reason)
+        return 0
+
+    print(f"\n✓ Review fix requested for PR #{context.pr_number} (project {branch_info.project_name})")
+    gh.write_output("skip", "false")
+    gh.write_output("project_name", branch_info.project_name)
+    gh.write_output("checkout_ref", context.get_checkout_ref())
+    gh.write_output("review_pr_number", str(context.pr_number))
+    gh.write_output("review_id", str(context.review_id))
+    gh.write_output("review_author", context.review_author or "")
+    gh.write_output("review_task_hash", branch_info.task_hash)
+    gh.write_output("review_base_branch", context.base_ref or "")
+    return 0
 
 
 def _select_project_and_output_all(

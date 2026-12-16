@@ -1227,3 +1227,37 @@ class TestDetectProjectFromDiff:
 
         # Assert
         assert result == "my-project"
+
+
+class TestReviewOperations:
+    """Tests for the pull request review API calls"""
+
+    @patch('claudechain.infrastructure.github.operations.run_gh_command')
+    def test_list_review_comments_flattens_pages(self, mock_gh):
+        from claudechain.infrastructure.github.operations import list_pull_request_review_comments
+        mock_gh.return_value = json.dumps([[{"id": 1}, {"id": 2}], [{"id": 3}]])
+
+        comments = list_pull_request_review_comments("owner/repo", 42)
+
+        assert [c["id"] for c in comments] == [1, 2, 3]
+        args = mock_gh.call_args[0][0]
+        assert "--paginate" in args and "--slurp" in args
+        assert "/repos/owner/repo/pulls/42/comments?per_page=100" in args
+
+    @patch('claudechain.infrastructure.github.operations.run_gh_command')
+    def test_list_review_comments_raises_on_invalid_json(self, mock_gh):
+        from claudechain.infrastructure.github.operations import list_pull_request_review_comments
+        mock_gh.return_value = "not json"
+
+        with pytest.raises(GitHubAPIError):
+            list_pull_request_review_comments("owner/repo", 42)
+
+    @patch('claudechain.infrastructure.github.operations.run_gh_command')
+    def test_post_pull_request_comment_uses_body_file(self, mock_gh):
+        from claudechain.infrastructure.github.operations import post_pull_request_comment
+
+        post_pull_request_comment("owner/repo", 42, "hello")
+
+        args = mock_gh.call_args[0][0]
+        assert args[:3] == ["pr", "comment", "42"]
+        assert "--body-file" in args

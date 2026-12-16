@@ -10,6 +10,8 @@
 # Trigger modes:
 # - workflow_dispatch: Manual trigger with project_name input
 # - pull_request (closed): Triggers on any PR merge that changes claude-chain/** files
+# - pull_request_review (submitted): A "Request changes" review on an open ClaudeChain PR
+#   starts a run that addresses the review and pushes to the PR's branch
 #
 # Note: The action detects projects from changed spec.md files and skips label checking
 # when spec files change. This enables automatic triggering for initial spec merges.
@@ -41,8 +43,14 @@ on:
     paths:
       - 'claude-chain/**'
 
+  # Path filters don't apply to reviews; the job's `if` below filters them instead
+  pull_request_review:
+    types: [submitted]
+
+# Review fixes get a group per PR. GitHub keeps one pending run per group, so a
+# queued review fix in the shared group could cancel a pending merge run.
 concurrency:
-  group: claude-chain
+  group: ${{ github.event_name == 'pull_request_review' && format('claude-chain-review-{0}', github.event.pull_request.number) || 'claude-chain' }}
   cancel-in-progress: false
 
 permissions:
@@ -52,6 +60,10 @@ permissions:
 
 jobs:
   run-claudechain:
+    if: >-
+      github.event_name != 'pull_request_review' ||
+      (github.event.review.state == 'changes_requested' &&
+       startsWith(github.event.pull_request.head.ref, 'claude-chain-'))
     runs-on: ubuntu-latest
     env:
       # Claude Code sends small background calls to Haiku by default. The
