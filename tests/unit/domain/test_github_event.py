@@ -7,6 +7,7 @@ Tests cover parsing of different event types, skip logic, and project extraction
 import json
 import pytest
 from claudechain.domain.github_event import GitHubEventContext
+from tests.builders.review_event_builder import review_event
 
 
 class TestGitHubEventContextParsing:
@@ -686,3 +687,49 @@ class TestGitHubEventContextIntegration:
         assert context.inputs["project_name"] == "database-migration"
         # workflow_dispatch doesn't have changed files context
         assert context.get_changed_files_context() is None
+
+
+class TestPullRequestReviewEvent:
+    """Parsing and skip rules for pull_request_review events"""
+
+    def _context(self, **kwargs):
+        return GitHubEventContext.from_json("pull_request_review", review_event(**kwargs))
+
+    def test_parses_review_and_pr_fields(self):
+        context = self._context()
+
+        assert context.pr_number == 42
+        assert context.pr_state == "open"
+        assert context.head_ref == "claude-chain-my-project-a1b2c3d4"
+        assert context.review_id == 1001
+        assert context.review_state == "changes_requested"
+        assert context.review_author == "alice"
+        assert context.pr_labels == ["claudechain"]
+
+    def test_lowercases_review_state(self):
+        context = self._context(state="CHANGES_REQUESTED")
+
+        assert context.review_state == "changes_requested"
+
+    def test_checkout_ref_is_pr_head_branch(self):
+        context = self._context()
+
+        assert context.get_checkout_ref() == "claude-chain-my-project-a1b2c3d4"
+
+    def test_runs_for_changes_requested_on_open_labeled_pr(self):
+        context = self._context()
+
+        assert context.get_review_fix_skip_reason("claudechain") is None
+
+    @pytest.mark.parametrize("kwargs,reason", [
+        ({"state": "approved"}, "Review did not request changes"),
+        ({"state": "commented"}, "Review did not request changes"),
+        ({"author_type": "Bot"}, "Review was submitted by a bot"),
+        ({"pr_state": "closed"}, "Pull request is not open"),
+        ({"head_repo": "fork/repo"}, "Pull request comes from a fork"),
+        ({"labels": ()}, "Pull request does not have the ClaudeChain label"),
+    ])
+    def test_skip_reasons(self, kwargs, reason):
+        context = self._context(**kwargs)
+
+        assert context.get_review_fix_skip_reason("claudechain") == reason

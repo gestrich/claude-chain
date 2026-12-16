@@ -11,6 +11,7 @@ User-facing documentation for ClaudeChain features. These guides explain how to 
 | [Projects](./projects.md) | Creating projects: spec.md, configuration.yml, modifying tasks |
 | [Best Practices](./best-practices.md) | Evaluating fit, team processes, and setting yourself up for success |
 | [Claude Prompt Tips](./claude-prompt-tips.md) | Technical tips for writing effective prompts and task specs |
+| [Review Fixes](./review-fixes.md) | Have ClaudeChain address a "Request changes" review on its PR |
 | [Notifications](./notifications.md) | Slack notifications, PR summaries, statistics reports |
 | [Troubleshooting](./troubleshooting.md) | Common issues and solutions |
 

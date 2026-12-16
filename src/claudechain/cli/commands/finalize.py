@@ -12,7 +12,13 @@ from datetime import datetime, timezone
 
 from claudechain.domain.config import substitute_template
 from claudechain.domain.exceptions import ConfigurationError, FileNotFoundError, GitError, GitHubAPIError
-from claudechain.infrastructure.git.operations import run_git_command, ensure_ref_available
+from claudechain.infrastructure.git.operations import (
+    commit_all_changes,
+    ensure_ref_available,
+    prepare_for_commit,
+    run_git_command,
+    set_push_credentials,
+)
 from claudechain.infrastructure.github.actions import GitHubActionsHelper
 from claudechain.infrastructure.github.operations import run_gh_command, get_file_from_branch
 from claudechain.services.core.task_service import TaskService
@@ -79,52 +85,14 @@ def cmd_finalize(args: argparse.Namespace, gh: GitHubActionsHelper) -> int:
         # === STEP 1: Commit Any Uncommitted Changes ===
         print("=== Step 1/3: Committing changes ===")
 
-        # Exclude .action directory from git tracking (checked out action code, not part of user's repo)
-        # We can't remove it because GitHub Actions needs it for post-action cleanup
-        # Instead, add it to .git/info/exclude so git ignores it
-        action_dir = os.path.join(os.getcwd(), ".action")
-        if os.path.exists(action_dir):
-            exclude_file = os.path.join(os.getcwd(), ".git", "info", "exclude")
-            try:
-                with open(exclude_file, "r") as f:
-                    exclude_content = f.read()
-                if ".action" not in exclude_content:
-                    with open(exclude_file, "a") as f:
-                        f.write("\n.action\n")
-                    print("Added .action to git exclude list")
-            except FileNotFoundError:
-                # .git/info/exclude doesn't exist, create it
-                os.makedirs(os.path.dirname(exclude_file), exist_ok=True)
-                with open(exclude_file, "w") as f:
-                    f.write(".action\n")
-                print("Created git exclude list with .action")
-
-        # Configure git user for commits
-        run_git_command(["config", "user.name", "github-actions[bot]"])
-        run_git_command(["config", "user.email", "github-actions[bot]@users.noreply.github.com"])
-
-        # Check for any changes (staged, unstaged, or untracked)
-        status_output = run_git_command(["status", "--porcelain"])
-        if status_output.strip():
-            print("Found uncommitted changes, staging...")
-            run_git_command(["add", "-A"])
-
-            # Check if there are actually staged changes after git add
-            staged_status = run_git_command(["diff", "--cached", "--name-only"])
-            if staged_status.strip():
-                print(f"Committing {len(staged_status.strip().split())} file(s)...")
-                run_git_command(["commit", "-m", f"Complete task: {task}"])
-            else:
-                print("No changes to commit after staging (files may have been committed by Claude Code)")
-        else:
-            print("No uncommitted changes found")
+        prepare_for_commit(os.getcwd())
+        commit_all_changes(f"Complete task: {task}")
 
         # === STEP 2: Create PR ===
         print("\n=== Step 2/3: Creating pull request ===")
 
         # Reconfigure git auth (Claude Code action may have changed it)
-        remote_url = f"https://x-access-token:{gh_token}@github.com/{github_repository}.git"
-        run_git_command(["remote", "set-url", "origin", remote_url])
+        set_push_credentials(github_repository, gh_token)
 
         # Fetch spec.md from base branch and mark task as complete
         print("Fetching spec.md from base branch...")

@@ -166,6 +166,12 @@ class SpecContent:
         """
         return self.tasks[index - 1] if 0 < index <= len(self.tasks) else None
 
+    def get_task_by_hash(self, task_hash: str) -> Optional[SpecTask]:
+        for task in self.tasks:
+            if task.task_hash == task_hash:
+                return task
+        return None
+
     def get_next_available_task(self, skip_hashes: Optional[set] = None) -> Optional[SpecTask]:
         """Find the next uncompleted task
 

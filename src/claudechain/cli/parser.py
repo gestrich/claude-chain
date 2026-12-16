@@ -35,6 +35,18 @@ def create_parser() -> argparse.ArgumentParser:
         "finalize",
         help="Finalize after Claude Code execution (commit, PR, summary)"
     )
+    subparsers.add_parser(
+        "prepare-review-fix",
+        help="Prepare a run that addresses a review on an open ClaudeChain PR"
+    )
+    subparsers.add_parser(
+        "finalize-review-fix",
+        help="Commit and push a review-fix run's changes to the PR's branch"
+    )
+    subparsers.add_parser(
+        "post-review-fix-comment",
+        help="Post the result and cost of a review-fix run on the PR"
+    )
     parser_prepare_summary = subparsers.add_parser(
         "prepare-summary",
         help="Prepare prompt for PR summary generation"

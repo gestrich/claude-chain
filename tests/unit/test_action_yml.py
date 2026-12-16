@@ -29,3 +29,31 @@ def test_allowed_tools_are_quoted():
     becomes two broken rules."""
     for args in _claude_args():
         assert re.search(r'--allowedTools "[^"]+"', args), args
+
+
+def _steps() -> dict:
+    action = yaml.safe_load(ACTION_PATH.read_text())
+    return {step.get("id", step["name"]): step for step in action["runs"]["steps"]}
+
+
+def test_task_only_steps_are_skipped_in_review_fix_mode():
+    steps = _steps()
+
+    for step_id in ("prepare", "finalize"):
+        assert "steps.parse.outputs.mode != 'review_fix'" in steps[step_id]["if"], step_id
+
+
+def test_review_fix_steps_run_only_in_review_fix_mode():
+    steps = _steps()
+
+    assert "steps.parse.outputs.mode == 'review_fix'" in steps["prepare_review"]["if"]
+    assert "steps.prepare_review.outputs.ready == 'true'" in steps["finalize_review"]["if"]
+    assert "steps.prepare_review.outputs.ready == 'true'" in steps["claude_code"]["if"]
+
+
+def test_claude_step_takes_prompt_from_either_mode():
+    steps = _steps()
+
+    prompt = steps["claude_code"]["with"]["prompt"]
+    assert "steps.prepare.outputs.claude_prompt" in prompt
+    assert "steps.prepare_review.outputs.claude_prompt" in prompt

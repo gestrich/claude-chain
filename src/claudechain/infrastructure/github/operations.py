@@ -913,3 +913,47 @@ def list_branches(repo: str, prefix: Optional[str] = None) -> List[str]:
     except GitHubAPIError:
         # Return empty list on error
         return []
+
+
+def get_pull_request_review(repo: str, pr_number: int, review_id: int) -> Dict[str, Any]:
+    """Get one review of a pull request (`GET /pulls/{n}/reviews/{id}`).
+
+    Raises:
+        GitHubAPIError: If the API call fails
+    """
+    return gh_api_call(f"/repos/{repo}/pulls/{pr_number}/reviews/{review_id}")
+
+
+def list_pull_request_review_comments(repo: str, pr_number: int) -> List[Dict[str, Any]]:
+    """List every inline review comment on a pull request, across all pages.
+
+    Uses `GET /pulls/{n}/comments` because it returns `line` and `start_line`, which
+    the per-review comments endpoint omits.
+
+    Raises:
+        GitHubAPIError: If the API call fails or returns invalid JSON
+    """
+    output = run_gh_command([
+        "api", "--paginate", "--slurp",
+        f"/repos/{repo}/pulls/{pr_number}/comments?per_page=100",
+    ])
+    try:
+        pages = json.loads(output) if output else []
+    except json.JSONDecodeError as e:
+        raise GitHubAPIError(f"Invalid JSON from API: {str(e)}")
+    return [comment for page in pages for comment in page]
+
+
+def post_pull_request_comment(repo: str, pr_number: int, body: str) -> None:
+    """Post a comment on a pull request.
+
+    Raises:
+        GitHubAPIError: If gh command fails
+    """
+    with tempfile.NamedTemporaryFile(mode="w", suffix=".md", delete=False) as f:
+        f.write(body)
+        body_file = f.name
+    try:
+        run_gh_command(["pr", "comment", str(pr_number), "--repo", repo, "--body-file", body_file])
+    finally:
+        os.unlink(body_file)

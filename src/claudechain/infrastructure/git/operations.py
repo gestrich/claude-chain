@@ -1,5 +1,6 @@
 """Git command operations"""
 
+import os
 import subprocess
 from typing import List, Optional
 
@@ -45,6 +46,54 @@ def run_git_command(args: List[str]) -> str:
         return result.stdout.strip()
     except subprocess.CalledProcessError as e:
         raise GitError(f"Git command failed: {' '.join(args)}\n{e.stderr}")
+
+
+def prepare_for_commit(working_directory: str) -> None:
+    """Set the bot's git identity and keep the checked-out action code out of commits.
+
+    The `.action` folder holds the action's own code, checked out into the user's
+    repository. It can't be removed because GitHub Actions needs it for post-action
+    cleanup, so it goes in `.git/info/exclude`.
+    """
+    action_dir = os.path.join(working_directory, ".action")
+    if os.path.exists(action_dir):
+        exclude_file = os.path.join(working_directory, ".git", "info", "exclude")
+        os.makedirs(os.path.dirname(exclude_file), exist_ok=True)
+        existing = ""
+        if os.path.exists(exclude_file):
+            with open(exclude_file, "r") as f:
+                existing = f.read()
+        if ".action" not in existing:
+            with open(exclude_file, "a") as f:
+                f.write("\n.action\n")
+            print("Added .action to git exclude list")
+
+    run_git_command(["config", "user.name", "github-actions[bot]"])
+    run_git_command(["config", "user.email", "github-actions[bot]@users.noreply.github.com"])
+
+
+def commit_all_changes(message: str) -> bool:
+    """Stage and commit every change in the working tree.
+
+    Returns:
+        True if a commit was made, False if there was nothing to commit
+    """
+    if not run_git_command(["status", "--porcelain"]).strip():
+        print("No uncommitted changes found")
+        return False
+    run_git_command(["add", "-A"])
+    staged = run_git_command(["diff", "--cached", "--name-only"])
+    if not staged.strip():
+        print("No changes to commit after staging (files may have been committed by Claude Code)")
+        return False
+    print(f"Committing {len(staged.strip().split())} file(s)...")
+    run_git_command(["commit", "-m", message])
+    return True
+
+
+def set_push_credentials(repo: str, token: str) -> None:
+    """Point origin at an authenticated URL (Claude Code action may have changed git auth)."""
+    run_git_command(["remote", "set-url", "origin", f"https://x-access-token:{token}@github.com/{repo}.git"])
 
 
 def ensure_ref_available(ref: str) -> None:
