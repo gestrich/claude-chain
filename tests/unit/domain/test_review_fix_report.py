@@ -5,8 +5,11 @@ from claudechain.domain.formatters import MarkdownReportFormatter
 from claudechain.domain.review_fix_report import ReviewFixReport
 
 
-def _render(**kwargs):
+def _report(**kwargs):
     defaults = dict(
+        pr_number="42",
+        project_name="my-project",
+        task="Rename the helper",
         reviewer="alice",
         pushed=True,
         summary="Renamed the helper.",
@@ -15,7 +18,11 @@ def _render(**kwargs):
         run_id="123",
     )
     defaults.update(kwargs)
-    return MarkdownReportFormatter().format(ReviewFixReport(**defaults).build_comment_elements())
+    return ReviewFixReport(**defaults)
+
+
+def _render(**kwargs):
+    return MarkdownReportFormatter().format(_report(**kwargs).build_comment_elements())
 
 
 def test_comment_reports_pushed_changes_summary_and_cost():
@@ -31,3 +38,20 @@ def test_comment_reports_no_changes():
     comment = _render(pushed=False)
 
     assert "ClaudeChain made no changes for @alice's review." in comment
+
+
+def test_slack_message_links_pr_and_reports_result_and_cost():
+    message = _report().build_notification_elements()
+
+    assert "<https://github.com/owner/repo/pull/42|#42>" in message
+    assert "my-project" in message
+    assert "@alice" in message
+    assert "Rename the helper" in message
+    assert "Changes pushed" in message
+    assert "$0.50" in message
+
+
+def test_slack_message_reports_no_changes():
+    message = _report(pushed=False).build_notification_elements()
+
+    assert "No changes made" in message

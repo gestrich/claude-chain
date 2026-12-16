@@ -13,17 +13,23 @@ def cmd_post_review_fix_comment(
     repo: str,
     run_id: str,
     pr_number: str,
+    project_name: str,
+    task: str,
     reviewer: str,
     pushed: bool,
     summary: str,
     main_execution_file: str,
 ) -> int:
-    """Post the comment and write `cost_breakdown` for the artifact step."""
+    """Post the comment, and write `cost_breakdown` for the artifact step and
+    `slack_message` for the Slack step."""
     try:
         cost_breakdown = CostBreakdown.from_main_execution_file(main_execution_file)
         gh.write_output("cost_breakdown", cost_breakdown.to_json())
 
         report = ReviewFixReport(
+            pr_number=pr_number,
+            project_name=project_name,
+            task=task,
             reviewer=reviewer,
             pushed=pushed,
             summary=summary,
@@ -34,6 +40,7 @@ def cmd_post_review_fix_comment(
         comment = MarkdownReportFormatter().format(report.build_comment_elements())
         post_pull_request_comment(repo, int(pr_number), comment)
         gh.write_step_summary(comment)
+        gh.write_output("slack_message", report.build_notification_elements())
         print(f"✅ Posted review-fix comment on PR #{pr_number}")
         return 0
 

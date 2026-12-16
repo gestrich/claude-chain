@@ -122,6 +122,8 @@ def main():
             repo=os.environ.get("GITHUB_REPOSITORY", ""),
             run_id=os.environ.get("GITHUB_RUN_ID", ""),
             pr_number=os.environ.get("PR_NUMBER", ""),
+            project_name=os.environ.get("PROJECT_NAME", ""),
+            task=os.environ.get("TASK_DESCRIPTION", ""),
             reviewer=os.environ.get("REVIEW_AUTHOR", ""),
             pushed=os.environ.get("PUSHED", "") == "true",
             summary=os.environ.get("CLAUDE_SUMMARY", ""),

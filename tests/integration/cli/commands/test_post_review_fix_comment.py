@@ -20,6 +20,8 @@ def _run(gh, execution_file, pushed=True):
         repo="owner/repo",
         run_id="123",
         pr_number="42",
+        project_name="my-project",
+        task="Rename the helper",
         reviewer="alice",
         pushed=pushed,
         summary="Renamed the helper as asked.",
@@ -40,6 +42,7 @@ def test_posts_comment_and_outputs_cost(mock_post, tmp_path):
     assert "Renamed the helper as asked." in body
     outputs = {c.args[0]: c.args[1] for c in gh.write_output.call_args_list}
     assert CostBreakdown.from_json(outputs["cost_breakdown"]).main_cost == 0.5
+    assert "my-project" in outputs["slack_message"]
 
 
 @patch("claudechain.cli.commands.post_review_fix_comment.post_pull_request_comment")
